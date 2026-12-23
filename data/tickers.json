@@ -1,0 +1,17 @@
+{
+  "RELIANCE": ["Reliance Industries", "RIL", "Reliance Jio", "Jio Platforms"],
+  "TCS": ["Tata Consultancy Services", "TCS"],
+  "INFY": ["Infosys"],
+  "HDFCBANK": ["HDFC Bank"],
+  "ICICIBANK": ["ICICI Bank"],
+  "SBIN": ["State Bank of India", "SBI"],
+  "BHARTIARTL": ["Bharti Airtel", "Airtel"],
+  "ITC": ["ITC"],
+  "LT": ["Larsen & Toubro", "L&T"],
+  "HINDUNILVR": ["Hindustan Unilever", "HUL"],
+  "WIPRO": ["Wipro"],
+  "TATAMOTORS": ["Tata Motors", "Jaguar Land Rover", "JLR"],
+  "MARUTI": ["Maruti Suzuki", "Maruti"],
+  "ADANIENT": ["Adani Enterprises"],
+  "BAJFINANCE": ["Bajaj Finance"]
+}

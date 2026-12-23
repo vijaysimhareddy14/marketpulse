@@ -1,0 +1,16 @@
+[
+  {"title": "[SAMPLE] Infosys Q3 profit rises 12% on strong deal wins", "url": "https://example.invalid/sample/1", "source": "Reuters", "published_at": "2026-12-14T10:05:00+05:30"},
+  {"title": "[SAMPLE] Infosys Q3 net profit up 12 pc on strong deal wins", "url": "https://example.invalid/sample/2", "source": "PTI", "published_at": "2026-12-14T10:20:00+05:30"},
+  {"title": "[SAMPLE] Infosys raises full-year revenue guidance", "url": "https://example.invalid/sample/3", "source": "NSE", "published_at": "2026-12-14T16:10:00+05:30"},
+  {"title": "[SAMPLE] Wipro misses revenue estimates as client spending slows", "url": "https://example.invalid/sample/4", "source": "Economic Times", "published_at": "2026-12-14T11:30:00+05:30"},
+  {"title": "[SAMPLE] Wipro shares slip after weak guidance", "url": "https://example.invalid/sample/5", "source": "Moneycontrol", "published_at": "2026-12-14T13:45:00+05:30"},
+  {"title": "[SAMPLE] HDFC Bank loan growth climbs, deposits rise", "url": "https://example.invalid/sample/6", "source": "Business Standard", "published_at": "2026-12-15T09:40:00+05:30"},
+  {"title": "[SAMPLE] RBI keeps repo rate unchanged; banks rally", "url": "https://example.invalid/sample/7", "source": "RBI", "published_at": "2026-12-15T10:00:00+05:30"},
+  {"title": "[SAMPLE] Tata Motors JLR sales drop sharply in Europe", "url": "https://example.invalid/sample/8", "source": "Mint", "published_at": "2026-12-15T12:15:00+05:30"},
+  {"title": "[SAMPLE] Tata Motors not facing any probe, company says", "url": "https://example.invalid/sample/9", "source": "random-blog.example", "published_at": "2026-12-15T14:00:00+05:30"},
+  {"title": "[SAMPLE] Reliance Industries announces buyback, shares surge", "url": "https://example.invalid/sample/10", "source": "BSE", "published_at": "2026-12-19T17:30:00+05:30"},
+  {"title": "[SAMPLE] RIL board approves record dividend", "url": "https://example.invalid/sample/11", "source": "Financial Express", "published_at": "2026-12-20T11:00:00+05:30"},
+  {"title": "[SAMPLE] SBI faces penalty over KYC lapses", "url": "https://example.invalid/sample/12", "source": "SEBI", "published_at": "2026-12-16T15:45:00+05:30"},
+  {"title": "[SAMPLE] ITC hotel demerger completes", "url": "https://example.invalid/sample/13", "source": "CNBC-TV18", "published_at": "2026-12-16T10:30:00+05:30"},
+  {"title": "[SAMPLE] Monsoon outlook improves for farm sector", "url": "https://example.invalid/sample/14", "source": "PTI", "published_at": "2026-12-16T10:30:00+05:30"}
+]
