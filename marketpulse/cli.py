@@ -4,6 +4,7 @@
   marketpulse run --source rss --feed-url URL --feed-name "Economic Times"
   marketpulse run --source finnhub --symbols RELIANCE.NS INFY.NS
   marketpulse signals [--ticker INFY]
+  marketpulse evaluate Sentences_AllAgree.txt --scorer finbert
 """
 from __future__ import annotations
 
@@ -51,6 +52,15 @@ def cmd_signals(args: argparse.Namespace) -> None:
               f"{s.n_positive:>2} {s.n_negative:>2}  {', '.join(s.top_sources)}")
 
 
+def cmd_evaluate(args: argparse.Namespace) -> None:
+    from .evaluate import evaluate, load_labelled
+
+    rows = load_labelled(args.data)
+    scorer = get_scorer(args.scorer)
+    print(f"scorer={scorer.name}  data={args.data}")
+    print(evaluate(scorer, rows).format())
+
+
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="marketpulse", description="News sentiment pipeline for NSE stocks")
     p.add_argument("--db", default="marketpulse.db")
@@ -69,6 +79,11 @@ def main(argv: list[str] | None = None) -> None:
     s = sub.add_parser("signals", help="show daily sentiment per ticker")
     s.add_argument("--ticker")
     s.set_defaults(func=cmd_signals)
+
+    e = sub.add_parser("evaluate", help="accuracy / macro-F1 of a scorer on labelled data")
+    e.add_argument("data", help="CSV (text,label) or Financial PhraseBank .txt (sentence@label)")
+    e.add_argument("--scorer", choices=["auto", "finbert", "lexicon"], default="auto")
+    e.set_defaults(func=cmd_evaluate)
 
     args = p.parse_args(argv)
     logging.basicConfig(level=logging.INFO if args.verbose else logging.WARNING, format="%(levelname)s %(message)s")

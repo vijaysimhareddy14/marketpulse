@@ -37,8 +37,13 @@ CREATE TABLE IF NOT EXISTS daily_signals (
 
 class Store:
     def __init__(self, path: str | Path = "marketpulse.db"):
-        self.conn = sqlite3.connect(str(path))
+        # check_same_thread=False: the API opens a Store per request in a worker
+        # thread; each connection is still used by one request only.
+        self.conn = sqlite3.connect(str(path), check_same_thread=False)
         self.conn.executescript(SCHEMA)
+
+    def close(self) -> None:
+        self.conn.close()
 
     def known_uids(self) -> set[str]:
         return {r[0] for r in self.conn.execute("SELECT uid FROM articles")}

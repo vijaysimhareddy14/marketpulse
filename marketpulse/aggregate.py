@@ -2,13 +2,17 @@
 
 Session assignment matters for avoiding look-ahead bias: news published after
 the NSE close (15:30 IST) can only affect the *next* session's price, so it is
-assigned to the next trading day. Weekends roll forward to Monday.
-(Exchange holidays are not modelled yet; see README roadmap.)
+assigned to the next trading day. Weekends and NSE trading holidays
+(data/nse_holidays.json) roll forward to the next open session.
 """
 from __future__ import annotations
 
+import json
+import logging
 from collections import Counter, defaultdict
 from datetime import date, datetime, time, timedelta
+from functools import lru_cache
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from .credibility import source_weight
@@ -16,10 +20,31 @@ from .models import Article, DailySignal
 
 IST = ZoneInfo("Asia/Kolkata")
 MARKET_CLOSE = time(15, 30)
+HOLIDAYS_FILE = Path(__file__).resolve().parent.parent / "data" / "nse_holidays.json"
+log = logging.getLogger(__name__)
 
 
-def next_weekday(d: date) -> date:
-    while d.weekday() >= 5:  # Sat=5, Sun=6
+@lru_cache(maxsize=1)
+def _calendar() -> tuple[frozenset[date], frozenset[int]]:
+    raw = json.loads(HOLIDAYS_FILE.read_text(encoding="utf-8"))
+    years = {int(k) for k in raw if k.isdigit()}
+    days = frozenset(date.fromisoformat(d) for k in years for d in raw[str(k)])
+    return days, frozenset(years)
+
+
+_warned_years: set[int] = set()
+
+
+def is_trading_day(d: date) -> bool:
+    holidays, covered = _calendar()
+    if d.year not in covered and d.year not in _warned_years:
+        _warned_years.add(d.year)
+        log.warning("no NSE holiday list for %d; treating only weekends as closed", d.year)
+    return d.weekday() < 5 and d not in holidays
+
+
+def next_trading_day(d: date) -> date:
+    while not is_trading_day(d):
         d += timedelta(days=1)
     return d
 
@@ -27,9 +52,9 @@ def next_weekday(d: date) -> date:
 def session_for(published_at: datetime) -> date:
     local = published_at.astimezone(IST)
     d = local.date()
-    if local.time() >= MARKET_CLOSE or d.weekday() >= 5:
+    if local.time() >= MARKET_CLOSE or not is_trading_day(d):
         d += timedelta(days=1)
-    return next_weekday(d)
+    return next_trading_day(d)
 
 
 def aggregate(articles: list[Article], min_confidence: float = 0.0) -> list[DailySignal]:
