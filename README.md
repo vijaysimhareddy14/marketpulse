@@ -1,8 +1,8 @@
 # MarketPulse 📈
 
-**News sentiment pipeline for NSE-listed stocks.** MarketPulse reads headlines from credible sources, removes syndicated duplicates, maps each story to its stock, scores it with FinBERT, and rolls everything up into one daily sentiment signal per stock — without look-ahead bias.
+**News sentiment + price model for NSE stocks.** MarketPulse reads headlines from credible sources, scores them with FinBERT, turns them into one daily sentiment signal per stock, combines that with price features to forecast the next session's direction, and logs every forecast *before* the outcome is known, so its track record can't be faked.
 
-> Module 1 of a larger project: news sentiment → price-prediction model → public website with a timestamped track record.
+> **Module 1** — news → sentiment signals · **Module 2** — prediction engine, walk-forward backtests, public forecast log · *Module 3 (next)* — website.
 > This is a research tool, not investment advice.
 
 ```
@@ -52,7 +52,8 @@ python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"            # lexicon scorer only (light)
 pip install -e ".[dev,finbert]"    # + FinBERT (downloads ~440 MB model on first run)
 
-pytest -q                          # 25 tests
+pytest -q                          # 35 tests
+marketpulse demo                   # Module 2 end-to-end, offline
 marketpulse run --source sample    # offline demo
 marketpulse signals --ticker INFY
 ```
@@ -103,6 +104,57 @@ export FINNHUB_API_KEY=...
 marketpulse run --source finnhub --symbols RELIANCE.NS INFY.NS
 ```
 
+
+## Module 2 — Prediction engine
+
+```
+$ marketpulse demo            # offline, synthetic market with a planted news effect
+SYNTHETIC market: 5 stocks x 500 days, planted sentiment effect=0.6
+
+walk-forward, out-of-sample | 5 stocks | threshold=0.52 | costs=15.0 bps/side
+model                n accuracy always-up    AUC  Brier strategy buy&hold Sharpe  max DD trades
+logit:price-only  1800    0.498     0.502  0.469 0.2520   -17.1%     8.0%  -1.97  -21.9%    478
+logit:price+sent  1800    0.533     0.502  0.571 0.2463    15.3%     8.0%   1.29   -5.6%    894
+gbm:price-only    1800    0.513     0.502  0.522 0.2544    -7.5%     8.0%  -0.68  -12.5%    781
+gbm:price+sent    1800    0.548     0.502  0.580 0.2490    33.2%     8.0%   2.53   -4.4%    780
+```
+*Synthetic data — these numbers show the pipeline works, not that it makes money on real stocks. Run `marketpulse backtest` on real prices for real numbers.*
+
+| Piece | Design |
+|---|---|
+| **Features** | 7 price features (1/5/10-day returns, 10-day volatility, RSI-14, distance from 20-day MA, volume z-score) + 4 sentiment features (today, 3-day mean, change, log news count). Row *t* uses only data known at *t*'s 15:30 close |
+| **Target** | Next session up or down (close *t+1* > close *t*) |
+| **Models** | L2 logistic regression (interpretable, default) and histogram gradient boosting |
+| **Validation** | Expanding-window walk-forward: 120-day warm-up, 21-day test blocks, 1-day embargo between train and test. Every reported number is out-of-sample |
+| **Ablation** | Every backtest runs price-only vs price+sentiment, so the value of the news signal is measured, not assumed |
+| **Trading rule** | Long when P(up) > 0.52, else cash. 15 bps charged per entry/exit (STT + brokerage + slippage). Equal-weight across stocks, compared with buy-and-hold |
+| **Metrics** | Accuracy vs the always-up baseline, AUC, Brier score, return, Sharpe, max drawdown, trade count |
+| **Explanations** | Each forecast stores its top 3 drivers (logistic coefficient × standardised feature), e.g. "today's news sentiment → up" |
+| **Forecast log** | Append-only table. `predict` refuses to log a forecast for a session that has already closed and can never overwrite one; `score` attaches the realised return later |
+
+### Leakage tests
+Look-ahead bias is the most common way stock models fool their authors, so the test suite checks for it directly:
+- **Future-shock test:** rewrite all prices after day *t* (×3); every feature on or before *t* must be identical.
+- **Null-market test:** on a synthetic market with *no* signal, the model's AUC must stay at about 0.5. A leak would show up as an edge that can't exist.
+- **Signal test:** with a planted news effect, price+sentiment must beat price-only by ≥ 0.03 AUC.
+- **Out-of-sample test:** no prediction falls inside its own training window.
+
+### Run on real data
+```bash
+pip install -e ".[prices]"
+marketpulse prices fetch --tickers INFY WIPRO TCS HDFCBANK RELIANCE --start 2023-01-01
+marketpulse run --source rss --feed-url "<feed>" --feed-name "Economic Times"   # build sentiment history
+marketpulse backtest --model all
+marketpulse predict          # after 15:30 IST: log tomorrow's forecasts
+marketpulse score            # next day: attach outcomes
+marketpulse track-record
+```
+Or load your own CSV: `marketpulse prices load --csv infy.csv --ticker INFY` (uses Adj Close when present).
+
+New API endpoints: `GET /forecast/{ticker}` (latest forecast + drivers) and `GET /track-record` (every logged forecast and how it turned out).
+
+> Honest caveat: a sentiment edge needs a long news history to measure. Free APIs only give a few weeks of past headlines, so a real-data backtest gets meaningful once the pipeline has been collecting daily for a few months, or with an archived news dataset.
+
 ## Project layout
 
 ```
@@ -116,6 +168,12 @@ marketpulse/
 ├── store.py        # SQLite persistence
 ├── pipeline.py     # orchestration
 ├── evaluate.py     # accuracy / macro-F1 / confusion matrix
+├── prices.py       # OHLCV from CSV or Yahoo Finance
+├── features.py     # leak-free price + sentiment features, next-day target
+├── model.py        # logistic / GBM, walk-forward, per-forecast explanations
+├── backtest.py     # classification + trading metrics net of costs
+├── forecast.py     # append-only forecast log, scoring, track record
+├── synthetic.py    # synthetic market for demos and leakage tests
 ├── api.py          # FastAPI read API
 └── cli.py
 data/tickers.json   # NIFTY-heavyweight alias universe (15 stocks, easy to extend)
@@ -129,10 +187,11 @@ data/sample_news.json  # SYNTHETIC headlines for demos/tests — not real news
 - [x] NSE holiday calendar in session assignment
 - [x] Evaluation harness (accuracy / macro-F1 / confusion matrix)
 - [x] Read API with per-score explanations
+- [x] Module 2 — price + sentiment features, walk-forward backtest, ablation, forecast log with explanations
 - [ ] Publish FinBERT vs lexicon numbers on Financial PhraseBank
-- [ ] Module 2 — price features (returns, volatility, volume) + sentiment fusion model, walk-forward backtest
-- [ ] Module 3 — FastAPI + web UI: stock search, pulse gauge, "why" with source links
-- [ ] Public prediction log: every forecast timestamped before the outcome, scored automatically
+- [ ] Real-data backtest on NIFTY 50 once enough news history is collected
+- [ ] Scheduled daily job (GitHub Actions cron): ingest → predict → score
+- [ ] Module 3 — web UI on the existing API: stock search, pulse gauge, forecast + drivers, track-record page
 
 ## Notes
 

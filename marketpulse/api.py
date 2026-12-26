@@ -8,6 +8,8 @@ Endpoints
     GET /tickers                    stocks with at least one signal
     GET /signals?ticker=INFY        daily signals (optionally one stock)
     GET /pulse/{ticker}             latest signal + the headlines behind it ("why")
+    GET /forecast/{ticker}          latest next-session forecast + top drivers
+    GET /track-record               all logged forecasts and their accuracy
 """
 from __future__ import annotations
 
@@ -83,3 +85,22 @@ def pulse(ticker: str, limit: int = Query(5, ge=1, le=20), store: Store = Depend
         "history": [{"session": s.session, "score": s.score} for s in rows[-30:]],
         "disclaimer": DISCLAIMER,
     }
+
+
+@app.get("/forecast/{ticker}")
+def forecast(ticker: str, store: Store = Depends(get_store)) -> dict:
+    """Most recent logged forecast for a stock, with the factors behind it."""
+    rows = store.predictions(ticker)
+    if not rows:
+        raise HTTPException(404, f"no forecasts for {ticker.upper()}")
+    latest = rows[-1]
+    return {**latest, "direction": "up" if latest["prob_up"] > 0.5 else "down", "disclaimer": DISCLAIMER}
+
+
+@app.get("/track-record")
+def track_record_endpoint(ticker: str | None = Query(None, min_length=1, max_length=20),
+                          store: Store = Depends(get_store)) -> dict:
+    """Every forecast ever logged, timestamped before its session, and how it turned out."""
+    from .forecast import track_record
+
+    return {**track_record(store, ticker), "disclaimer": DISCLAIMER}

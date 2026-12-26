@@ -14,3 +14,4 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: pytest -q
       - run: marketpulse run --source sample --scorer lexicon && marketpulse signals
+      - run: marketpulse --db demo.db demo
